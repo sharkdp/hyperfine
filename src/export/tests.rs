@@ -143,6 +143,32 @@ fn test_markup_export_auto_ms() {
     ");
 }
 
+#[test]
+fn test_orgmode_export_pipe_in_command() {
+    let results = [BenchmarkResult {
+        environment: BTreeMap::new(),
+        command: String::from("echo foo | wc -c"),
+        name: None,
+        display_name: String::from("echo foo | wc -c"),
+        measurements: Measurements::new(vec![Measurement {
+            time_wall_clock: Time::new::<second>(1.0),
+            time_cpu: Time::new::<second>(1.0),
+            time_user: Time::new::<second>(1.0),
+            time_system: Time::zero(),
+            memory_peak_resident: Some(Information::new::<byte>(1024.)),
+            hardware_counters: Default::default(),
+            exit_status: ExitStatus::default(),
+        }]),
+        parameters: BTreeMap::new(),
+    }];
+
+    let output = get_output::<OrgmodeExporter>(&results, None);
+    let row = output.lines().nth(2).unwrap();
+
+    assert!(row.contains("=echo foo \\vert{} wc -c="), "{}", row);
+    assert_eq!(row.matches('|').count(), 5, "{}", row);
+}
+
 /// This (again) demonstrates that the first entry's units (s) are used to set
 /// the units for all entries when the time unit is not given.
 #[test]
