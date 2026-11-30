@@ -1,5 +1,7 @@
-use std::convert::TryInto;
 use std::ops::{Add, AddAssign, Div, Sub};
+
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 
 use crate::error::ParameterScanError;
 use crate::util::number::Number;
@@ -81,15 +83,22 @@ impl<T: Numeric> Iterator for RangeStep<T> {
     }
 }
 
+fn as_decimal(value: Number) -> Decimal {
+    match value {
+        Number::Int(i) => Decimal::from(i),
+        Number::Decimal(d) => d,
+    }
+}
+
 fn range_step_size_hint<T: Numeric>(start: T, end: T, step: T) -> (usize, Option<usize>) {
     if step == T::from(0) {
         return (usize::MAX, None);
     }
 
-    let steps = (end - start + T::from(1)) / step;
+    let steps = (as_decimal(end.into()) - as_decimal(start.into()) + Decimal::ONE)
+        / as_decimal(step.into());
     steps
-        .into()
-        .try_into()
+        .to_usize()
         .map_or((usize::MAX, None), |u| (u, Some(u)))
 }
 
@@ -152,6 +161,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn oversized_range_near_type_max_is_rejected_without_overflow() {
+        let result = RangeStep::new(0, i32::MAX, 1);
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "Parameter range is too large"
+        );
     }
 
     #[test]
