@@ -20,6 +20,10 @@ impl MarkupExporter for OrgmodeExporter {
     fn command(&self, cmd: &str) -> String {
         format!("={cmd}=")
     }
+
+    fn escape_table_cell(&self, cell: &str) -> String {
+        cell.replace('|', "\\vert{}")
+    }
 }
 
 /// Check Emacs org-mode data row formatting
