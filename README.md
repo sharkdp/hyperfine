@@ -209,6 +209,12 @@ The following metrics are available:
   - Linux/macOS: Includes child-process time when parents wait for their children to finish.
   - Windows: Includes the command and its child processes.
 
+  On Linux/macOS, descendants that continue after the benchmarked parent exits are not included
+  because their termination status has not been reaped. For example, a build launcher can spend
+  most of its wall-clock time in child processes, and `mold`'s default `--fork` mode can omit the
+  linker's CPU time. Benchmark the compute process directly or use the launcher's no-fork option
+  when those metrics are important.
+
 - **`time_cpu`**: Total CPU time, calculated as `time_user + time_system` for each run, in seconds.
   It excludes time spent sleeping or waiting without executing. CPU time is summed across
   threads, so it can exceed wall-clock time: four threads running on four cores for one second
