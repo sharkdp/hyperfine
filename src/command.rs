@@ -271,7 +271,10 @@ impl<'a> Commands<'a> {
                         .map(|(_, values)| values.len()),
                 )
                 .collect();
-            let param_space_size = dimensions.iter().product();
+            let param_space_size = dimensions
+                .iter()
+                .try_fold(1usize, |size, length| size.checked_mul(*length))
+                .context("Parameter list produces too many benchmark commands")?;
             if param_space_size == 0 {
                 return Ok(Self(Vec::new()));
             }
@@ -288,7 +291,10 @@ impl<'a> Commands<'a> {
             }
 
             let mut i = 0;
-            let mut commands = Vec::with_capacity(param_space_size);
+            let mut commands = Vec::new();
+            commands
+                .try_reserve_exact(param_space_size)
+                .context("Parameter list produces too many benchmark commands")?;
             let mut index = vec![0usize; dimensions.len()];
             'outer: loop {
                 let name = command_names
