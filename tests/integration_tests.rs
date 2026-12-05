@@ -346,6 +346,29 @@ fn fails_with_duplicate_parameter_names() {
 }
 
 #[test]
+fn rejects_overflowing_parameter_list_combinations() {
+    for (command_count, parameter_count) in
+        [(1, usize::BITS), (2, usize::BITS - 1), (1, usize::BITS - 1)]
+    {
+        let mut command = hyperfine();
+        command.args(["--style=none", "--runs=1"]);
+        for _ in 0..command_count {
+            command.arg("echo test");
+        }
+        for index in 0..parameter_count {
+            command.args(["-L", &format!("parameter{index}"), "a,b"]);
+        }
+        command
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr(predicate::str::contains(
+                "Parameter list produces too many benchmark commands",
+            ));
+    }
+}
+
+#[test]
 fn requires_explicit_shell_for_shell_syntax() {
     let directory = tempfile::tempdir().unwrap();
 
