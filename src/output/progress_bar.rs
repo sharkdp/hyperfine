@@ -1,3 +1,4 @@
+use indicatif::style::ProgressTracker;
 use indicatif::{FormattedDuration, ProgressBar, ProgressState, ProgressStyle};
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -15,6 +16,45 @@ const TICK_SETTINGS: (&str, u64) = (r"+-x| ", 200);
 const DEFAULT_TEMPLATE: &str = " {spinner} {msg:<30} {wide_bar} ETA {eta_precise} ";
 const INITIAL_TEMPLATE: &str =
     " {spinner} Initial run: {initial_elapsed:<17} {wide_bar} ETA {eta_precise} ";
+
+// implemented as a patch/polyfill for `eta_precise` to fix regressions in newer
+// versions of indicatif, see https://github.com/console-rs/indicatif/issues/580
+#[derive(Clone, Default)]
+struct AverageEta {
+    pos: u64,
+    elapsed_at_pos: Duration,
+}
+
+impl ProgressTracker for AverageEta {
+    fn clone_box(&self) -> Box<dyn ProgressTracker> {
+        Box::new(self.clone())
+    }
+
+    fn tick(&mut self, state: &ProgressState, _: Instant) {
+        if state.pos() != self.pos {
+            *self = Self {
+                pos: state.pos(),
+                elapsed_at_pos: state.elapsed(),
+            };
+        }
+    }
+
+    fn reset(&mut self, _: &ProgressState, _: Instant) {
+        *self = Self::default();
+    }
+
+    fn write(&self, state: &ProgressState, w: &mut dyn fmt::Write) {
+        let remaining = state.len().unwrap_or(0).saturating_sub(self.pos);
+        let eta = match self.pos {
+            0 => Duration::ZERO,
+            pos => Duration::try_from_secs_f64(
+                self.elapsed_at_pos.as_secs_f64() * remaining as f64 / pos as f64,
+            )
+            .unwrap_or(Duration::MAX),
+        };
+        write!(w, "{}", FormattedDuration(eta)).expect("writes to a String cannot fail");
+    }
+}
 
 fn style_with_template(bar: &ProgressBar, template: &str) -> ProgressStyle {
     let template = if bar.prefix().is_empty() {
@@ -55,7 +95,8 @@ pub fn get_progress_bar(length: u64, msg: &str, option: OutputStyleOption) -> Pr
         _ => ProgressStyle::default_spinner()
             .tick_chars(TICK_SETTINGS.0)
             .template(DEFAULT_TEMPLATE)
-            .expect("no template error"),
+            .expect("no template error")
+            .with_key("eta_precise", AverageEta::default()),
     };
 
     let progress_bar = match option {
