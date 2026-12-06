@@ -41,8 +41,31 @@ impl MarkupExporter for AsciidocExporter {
     }
 
     fn command(&self, cmd: &str) -> String {
-        format!("`{cmd}`")
+        if !cmd.contains('`') {
+            return format!("`{cmd}`");
+        }
+        // A backtick ends a constrained monospace span. Pick a passthrough
+        // delimiter that is not itself present in the command.
+        format!("`{}`", literal_command(cmd))
     }
+}
+
+fn literal_command(cmd: &str) -> String {
+    if !cmd.contains("+++") {
+        return format!("+++{cmd}+++");
+    }
+    if !cmd.contains("$$") {
+        return format!("$${cmd}$$");
+    }
+    let trailing = cmd.len() - cmd.trim_end_matches('\\').len();
+    let body = &cmd[..cmd.len() - trailing];
+    let mut passthrough = format!("pass:[{}]", body.replace(']', r"\]"));
+    if trailing > 0 {
+        passthrough.push_str("+++");
+        passthrough.push_str(&cmd[cmd.len() - trailing..]);
+        passthrough.push_str("+++");
+    }
+    passthrough
 }
 
 /// Check Asciidoc-based data row formatting
@@ -73,4 +96,23 @@ fn test_asciidoc_exporter_table_header() {
     let expect = "[cols=\"<,>,>,>,>\"]\n|===";
 
     assert_eq!(expect, actual);
+}
+
+#[test]
+fn test_asciidoc_command_with_backticks() {
+    let exporter = AsciidocExporter::default();
+
+    for (command, expected) in [
+        ("echo `uname`", "`+++echo `uname`+++`"),
+        ("`", "`+++`+++`"),
+        ("echo ``quoted``", "`+++echo ``quoted``+++`"),
+        ("echo +++ `x`", "`$$echo +++ `x`$$`"),
+        (
+            "echo +++ $$ `x` a]b\\",
+            "`pass:[echo +++ $$ `x` a\\]b]+++\\+++`",
+        ),
+        ("echo", "`echo`"),
+    ] {
+        assert_eq!(exporter.command(command), expected, "{command:?}");
+    }
 }
