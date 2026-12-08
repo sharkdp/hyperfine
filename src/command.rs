@@ -35,6 +35,88 @@ pub struct Command<'a> {
     environment: Environment,
 }
 
+#[cfg(windows)]
+fn split_command_line_windows(command_line: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_single_quotes = false;
+    let mut in_double_quotes = false;
+    let mut has_token = false;
+    let mut chars = command_line.chars().peekable();
+
+    while let Some(character) = chars.next() {
+        if in_single_quotes {
+            if character == '\'' {
+                in_single_quotes = false;
+            } else {
+                current.push(character);
+            }
+            continue;
+        }
+
+        if in_double_quotes {
+            match character {
+                '"' => in_double_quotes = false,
+                '\\' => match chars.peek() {
+                    Some('"') | Some('\\') => {
+                        current.push(chars.next().unwrap());
+                    }
+                    _ => current.push('\\'),
+                },
+                _ => current.push(character),
+            }
+            continue;
+        }
+
+        match character {
+            '\'' => {
+                in_single_quotes = true;
+                has_token = true;
+            }
+            '"' => {
+                in_double_quotes = true;
+                has_token = true;
+            }
+            '\\' => {
+                has_token = true;
+                match chars.peek() {
+                    Some('"') | Some('\\') => {
+                        current.push(chars.next().unwrap());
+                    }
+                    _ => current.push('\\'),
+                }
+            }
+            ' ' | '\t' => {
+                if has_token {
+                    tokens.push(std::mem::take(&mut current));
+                    has_token = false;
+                }
+            }
+            _ => {
+                has_token = true;
+                current.push(character);
+            }
+        }
+    }
+
+    if has_token {
+        tokens.push(current);
+    }
+
+    tokens
+}
+
+fn split_command_line(command_line: &str) -> Result<Vec<String>> {
+    #[cfg(windows)]
+    {
+        Ok(split_command_line_windows(command_line))
+    }
+    #[cfg(not(windows))]
+    {
+        shell_words::split(command_line).map_err(Into::into)
+    }
+}
+
 impl<'a> Command<'a> {
     pub fn new(name: Option<&'a str>, expression: &'a str) -> Command<'a> {
         Command {
@@ -98,7 +180,7 @@ impl<'a> Command<'a> {
 
     pub fn get_command(&self) -> Result<std::process::Command> {
         let command_line = self.get_command_line();
-        let mut tokens = shell_words::split(&command_line)
+        let mut tokens = split_command_line(&command_line)
             .with_context(|| format!("Failed to parse command '{command_line}'"))?
             .into_iter();
 
@@ -685,4 +767,24 @@ fn test_different_command_name_count_with_parameters() {
         result.unwrap_err(),
         ParameterScanError::UnexpectedCommandNameCount(2, 3)
     ));
+}
+
+#[cfg(windows)]
+#[test]
+fn test_split_command_line_windows_keeps_backslashes() {
+    assert_eq!(
+        split_command_line(r"Downloads\inez-bench.exe").unwrap(),
+        vec![r"Downloads\inez-bench.exe".to_string()]
+    );
+    assert_eq!(
+        split_command_line(r"C:\path\to\program.exe arg1").unwrap(),
+        vec![r"C:\path\to\program.exe".to_string(), "arg1".to_string()]
+    );
+    assert_eq!(
+        split_command_line(r#""C:\Program Files\app.exe" --flag"#).unwrap(),
+        vec![
+            r"C:\Program Files\app.exe".to_string(),
+            "--flag".to_string()
+        ]
+    );
 }
