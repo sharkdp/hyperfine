@@ -20,6 +20,10 @@ impl MarkupExporter for OrgmodeExporter {
     fn command(&self, cmd: &str) -> String {
         format!("={cmd}=")
     }
+
+    fn escape_command(&self, command: &str) -> String {
+        command.replace('|', "\\vert{}")
+    }
 }
 
 /// Check Emacs org-mode data row formatting
@@ -48,4 +52,15 @@ fn test_orgmode_formatter_table_line() {
     let expect = "|--+--+--+--+--|\n";
 
     assert_eq!(expect, actual);
+}
+
+/// Check that pipes in commands are escaped in a way org-mode tables accept
+#[test]
+fn test_orgmode_formatter_escapes_pipes() {
+    let exporter = OrgmodeExporter::default();
+
+    let escaped = exporter.escape_command("echo foo | wc -c");
+
+    assert_eq!(escaped, "echo foo \\vert{} wc -c");
+    assert_eq!(exporter.command(&escaped), "=echo foo \\vert{} wc -c=");
 }
