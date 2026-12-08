@@ -428,6 +428,7 @@ fn build_command() -> Command {
                 .long("command-name")
                 .short('n')
                 .action(ArgAction::Append)
+                .allow_hyphen_values(true)
                 .num_args(1)
                 .value_name("NAME")
                 .help("Give a meaningful name to a command. This can be specified multiple times \

@@ -425,6 +425,18 @@ fn fails_for_failing_command_without_shell() {
 }
 
 #[test]
+fn accepts_command_name_starting_with_dash() {
+    hyperfine()
+        .arg("--runs=1")
+        .arg("-n")
+        .arg("--shared-blocks")
+        .arg("echo test")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Benchmark 1: --shared-blocks"));
+}
+
+#[test]
 fn fails_for_unknown_setup_command() {
     hyperfine()
         .arg("--shell=default")
