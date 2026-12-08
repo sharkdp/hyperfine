@@ -309,6 +309,13 @@ fn build_command() -> Command {
                        a comma-separated list of exit codes to ignore (e.g., --ignore-failure=1,2)."),
         )
         .arg(
+            Arg::new("suppress-outlier-warning")
+                .long("suppress-outlier-warning")
+                .action(ArgAction::SetTrue)
+                .help("Suppress the warning when the first benchmarking run is detected as a \
+                       statistical outlier."),
+        )
+        .arg(
             Arg::new("style")
                 .long("style")
                 .action(ArgAction::Set)

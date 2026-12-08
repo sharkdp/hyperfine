@@ -414,7 +414,7 @@ impl<'a> Benchmark<'a> {
                 > 0,
         };
 
-        if scores[0] > OUTLIER_THRESHOLD {
+        if scores[0] > OUTLIER_THRESHOLD && !self.options.suppress_outlier_warning {
             warnings.push(Warnings::InitialRunOutlier(
                 primary,
                 primary.metric.value(&measurements.measurements[0]).unwrap(),

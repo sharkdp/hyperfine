@@ -226,6 +226,9 @@ pub struct Options {
 
     /// The `all` preset displays only metrics with complete measurements.
     pub skip_unavailable_metrics: bool,
+
+    /// Whether to suppress the first-run outlier warning
+    pub suppress_outlier_warning: bool,
 }
 
 impl Default for Options {
@@ -245,6 +248,7 @@ impl Default for Options {
             metrics: MetricSelection::parse_list(crate::cli::DEFAULT_METRICS)
                 .expect("valid default metrics"),
             skip_unavailable_metrics: false,
+            suppress_outlier_warning: false,
             command_input_policy: CommandInputPolicy::Null,
         }
     }
@@ -357,6 +361,8 @@ impl Options {
             }
             OutputStyleOption::Disabled => {}
         };
+
+        options.suppress_outlier_warning = matches.get_flag("suppress-outlier-warning");
 
         options.executor_kind = if matches.get_flag("no-shell") {
             ExecutorKind::Raw
