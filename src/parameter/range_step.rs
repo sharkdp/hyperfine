@@ -35,6 +35,7 @@ pub struct RangeStep<T> {
     state: T,
     end: T,
     step: T,
+    finished: bool,
 }
 
 impl<T: Numeric> RangeStep<T> {
@@ -57,6 +58,7 @@ impl<T: Numeric> RangeStep<T> {
                 state: start,
                 end,
                 step,
+                finished: false,
             }),
             _ => Err(ParameterScanError::TooLarge),
         }
@@ -67,11 +69,15 @@ impl<T: Numeric> Iterator for RangeStep<T> {
     type Item = T;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.state > self.end {
+        if self.finished || self.state > self.end {
             return None;
         }
         let return_val = self.state;
-        self.state += self.step;
+        if self.state == self.end || self.step > self.end - self.state {
+            self.finished = true;
+        } else {
+            self.state += self.step;
+        }
 
         Some(return_val)
     }
@@ -107,6 +113,17 @@ mod tests {
         assert_eq!(param_range.len(), 4);
         assert_eq!(param_range[0], 0);
         assert_eq!(param_range[3], 9);
+    }
+
+    #[test]
+    fn test_integer_range_at_max() {
+        let param_range: Vec<i32> = RangeStep::new(i32::MAX - 1, i32::MAX, 1).unwrap().collect();
+
+        assert_eq!(param_range, vec![i32::MAX - 1, i32::MAX]);
+
+        let param_range: Vec<i32> = RangeStep::new(i32::MAX - 1, i32::MAX, 3).unwrap().collect();
+
+        assert_eq!(param_range, vec![i32::MAX - 1]);
     }
 
     #[test]
