@@ -138,6 +138,10 @@ When benchmarked commands use a shell, hyperfine *corrects for the shell spawnin
 empty command multiple times to measure its startup time, then subtracts this time from each
 time measurement.
 
+On Windows with `--shell=none`, prefer forward slashes in executable paths
+(for example `Downloads/app.exe` or `C:/Tools/app.exe`). Backslashes can be
+treated as escape sequences and may yield a “program not found” error.
+
 
 ### Shell functions
 
