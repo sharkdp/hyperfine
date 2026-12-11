@@ -193,6 +193,12 @@ hyperfine \
     './baseline' './candidate'
 ```
 
+For each metric, the terminal report shows the average of the measured runs (`mean`),
+their sample standard deviation (`σ`), and the lowest and highest observed values
+(`min` and `max`). The standard deviation measures how much individual runs vary; it is
+not an uncertainty estimate for the mean or a bound on future runs. With one measured
+run, the report shows only the observed value.
+
 The following metrics are available:
 
 - **`time_wall_clock`**: Time from start to finish, including time spent waiting, in seconds.
