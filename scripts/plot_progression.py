@@ -52,16 +52,16 @@ def main():
     metric, [results] = load_results(parser, [args.file], args.metric)
     metric_info = METRICS[metric]
 
+    max_runs = 0
     for result in results:
         values = [
             m[metric]["value"] / metric_info.scale for m in result["measurements"]
         ]
         num = len(values)
+        max_runs = max(max_runs, num)
         nums = range(num)
 
         plt.scatter(x=nums, y=values, marker=".")
-        plt.ylim([0, None])
-        plt.xlim([-1, num])
 
         if not args.no_moving_average:
             moving_average_width = (
@@ -72,6 +72,9 @@ def main():
 
             average = moving_average(values, moving_average_width)
             plt.plot(nums, average, "-")
+
+    plt.ylim([0, None])
+    plt.xlim([-1, max_runs])
 
     if args.title:
         plt.title(args.title)
