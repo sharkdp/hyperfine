@@ -63,16 +63,17 @@ def main():
 
     data = np.transpose(data)
     x = np.arange(len(inputs))  # the label locations
-    width = 0.25  # the width of the bars
+    # Keep neighboring groups separated as the number of commands grows.
+    width = min(0.25, 0.8 / max(1, len(commands)))
 
     fig, ax = plt.subplots(layout="constrained")
     fig.set_figheight(5)
     fig.set_figwidth(10)
     for i, command in enumerate(commands):
-        offset = width * (i + 1)
+        offset = width * (i - (len(commands) - 1) / 2)
         ax.bar(x + offset, data[i], width, label=command)
 
-    ax.set_xticks(x + 0.5, inputs)
+    ax.set_xticks(x, inputs)
     ax.grid(visible=True, axis="y")
 
     if args.title:
