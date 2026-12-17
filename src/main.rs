@@ -42,6 +42,7 @@ fn run() -> Result<()> {
     options.validate_against_command_list(&commands)?;
 
     if matches!(options.executor_kind, ExecutorKind::Raw)
+        && options.command_executor_kinds.is_empty()
         && !cli_arguments.get_flag("no-shell")
         && cli_arguments.get_one::<String>("shell").is_none()
     {

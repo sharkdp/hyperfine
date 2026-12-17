@@ -30,17 +30,29 @@ impl<'a> Scheduler<'a> {
     }
 
     pub fn run_benchmarks(&mut self) -> Result<()> {
-        let mut executor: Box<dyn Executor> = match self.options.executor_kind {
-            ExecutorKind::Raw => Box::new(RawExecutor::new(self.options)),
-            ExecutorKind::Mock(ref shell) => Box::new(MockExecutor::new(shell.clone())),
-            ExecutorKind::Shell(ref shell) => Box::new(ShellExecutor::new(shell, self.options)),
-        };
-
-        executor.calibrate()?;
-
+        let mut executors: Vec<(&ExecutorKind, Box<dyn Executor + '_>)> = Vec::new();
         for (number, cmd) in self.commands.iter().enumerate() {
+            let kind = self.options.executor_for(number);
+            let executor_index = match executors.iter().position(|(previous, _)| *previous == kind)
+            {
+                Some(index) => index,
+                None => {
+                    let mut executor: Box<dyn Executor> = match kind {
+                        ExecutorKind::Raw => Box::new(RawExecutor::new(self.options)),
+                        ExecutorKind::Mock(shell) => Box::new(MockExecutor::new(shell.clone())),
+                        ExecutorKind::Shell(shell) => {
+                            Box::new(ShellExecutor::new(shell, self.options))
+                        }
+                    };
+                    executor.calibrate()?;
+                    executors.push((kind, executor));
+                    executors.len() - 1
+                }
+            };
+
             self.results.push(
-                Benchmark::new(number, cmd, self.options, &*executor).run(self.results.first())?,
+                Benchmark::new(number, cmd, self.options, &*executors[executor_index].1)
+                    .run(self.results.first())?,
             );
 
             // We export results after each individual benchmark, because
