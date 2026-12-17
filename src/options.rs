@@ -183,6 +183,16 @@ pub enum ExecutorKind {
     Mock(Option<String>),
 }
 
+impl ExecutorKind {
+    fn from_shell<'a>(value: &str) -> Result<Self, OptionsError<'a>> {
+        match value {
+            "default" => Ok(Self::Shell(Shell::platform_default())),
+            "none" => Ok(Self::Raw),
+            shell => Shell::parse_from_str(shell).map(Self::Shell),
+        }
+    }
+}
+
 /// The main settings for a hyperfine benchmark session
 pub struct Options {
     /// Upper and lower bound for the number of benchmark runs
@@ -214,6 +224,7 @@ pub struct Options {
 
     /// Determines how we run commands
     pub executor_kind: ExecutorKind,
+    pub command_executor_kinds: Vec<ExecutorKind>,
 
     /// Where input to the benchmarked command comes from
     pub command_input_policy: CommandInputPolicy,
@@ -241,6 +252,7 @@ impl Default for Options {
             cleanup_command: None,
             output_style: OutputStyleOption::Full,
             executor_kind: ExecutorKind::default(),
+            command_executor_kinds: Vec::new(),
             command_output_policies: vec![CommandOutputPolicy::Null],
             metrics: MetricSelection::parse_list(crate::cli::DEFAULT_METRICS)
                 .expect("valid default metrics"),
@@ -367,16 +379,17 @@ impl Options {
                 matches.get_flag("debug-mode"),
                 matches.get_one::<String>("shell"),
             ) {
-                (false, Some(shell)) if shell == "default" => {
-                    ExecutorKind::Shell(Shell::platform_default())
-                }
-                (false, Some(shell)) if shell == "none" => ExecutorKind::Raw,
-                (false, Some(shell)) => ExecutorKind::Shell(Shell::parse_from_str(shell)?),
+                (false, Some(shell)) => ExecutorKind::from_shell(shell)?,
                 (false, None) => ExecutorKind::default(),
                 (true, Some(shell)) => ExecutorKind::Mock(Some(shell.into())),
                 (true, None) => ExecutorKind::Mock(None),
             }
         };
+        if let Some(shells) = matches.get_many::<String>("command-shell") {
+            options.command_executor_kinds = shells
+                .map(|shell| ExecutorKind::from_shell(shell))
+                .collect::<Result<_, _>>()?;
+        }
 
         if let Some(mode) = matches.get_one::<String>("ignore-failure") {
             options.command_failure_action = match mode.as_str() {
@@ -408,10 +421,7 @@ impl Options {
                 .to_vec();
             }
             "all" => {
-                let shell = matches!(
-                    options.executor_kind,
-                    ExecutorKind::Shell(_) | ExecutorKind::Mock(Some(_))
-                );
+                let shell = options.has_shell_executor();
                 options.metrics = Metric::ALL
                     .iter()
                     .copied()
@@ -452,15 +462,31 @@ impl Options {
         Ok(options)
     }
 
+    pub(crate) fn executor_for(&self, index: usize) -> &ExecutorKind {
+        self.command_executor_kinds
+            .get(index)
+            .unwrap_or(&self.executor_kind)
+    }
+
+    fn has_shell_executor(&self) -> bool {
+        std::iter::once(&self.executor_kind)
+            .chain(&self.command_executor_kinds)
+            .any(|kind| matches!(kind, ExecutorKind::Shell(_) | ExecutorKind::Mock(Some(_))))
+    }
+
     pub fn validate_against_command_list(&mut self, commands: &Commands) -> Result<()> {
+        let num_commands = commands.num_commands();
+        ensure!(
+            self.command_executor_kinds.is_empty() || self.command_executor_kinds.len() == num_commands,
+            "The '--command-shell' option must be provided once per benchmark (expected {num_commands})."
+        );
         if !matches!(self.executor_kind, ExecutorKind::Mock(_)) {
             for selection in &self.metrics {
                 selection
                     .metric
-                    .ensure_available(matches!(self.executor_kind, ExecutorKind::Shell(_)))?;
+                    .ensure_available(self.has_shell_executor())?;
             }
         }
-        let num_commands = commands.num_commands();
 
         if let Some(preparation_command) = &self.preparation_command {
             ensure!(

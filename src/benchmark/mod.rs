@@ -387,7 +387,10 @@ impl<'a> Benchmark<'a> {
             .metrics
             .iter()
             .any(|m| m.metric == crate::metric::Metric::TimeWallClock)
-            && matches!(self.options.executor_kind, ExecutorKind::Shell(_))
+            && matches!(
+                self.options.executor_for(self.number),
+                ExecutorKind::Shell(_)
+            )
             && measurements
                 .wall_clock_times()
                 .any(|t| t < MIN_EXECUTION_TIME)

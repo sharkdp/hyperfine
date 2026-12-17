@@ -130,9 +130,18 @@ You can also select a specific shell with `--shell <SHELL>`:
 hyperfine --shell zsh 'for i in {1..10000}; do echo test; done'
 ```
 
+To compare different execution modes in one session, pass `--command-shell`
+once for each benchmark, in order. With parameter expansion, supply one
+selection per expanded benchmark.
+
+```sh
+hyperfine --command-shell=default --command-shell=none \
+  'echo first && echo second' 'echo direct'
+```
+
 The `--setup`, `--prepare`, `--conclude`, and `--cleanup` commands always run through a shell.
-They use the shell selected by `--shell`, or the platform shell (`sh` on Unix, `cmd.exe` on Windows)
-when `--shell` is omitted or set to `none`.
+They use the shell selected for that benchmark, or the platform shell (`sh` on Unix, `cmd.exe` on Windows)
+when the benchmark runs directly.
 
 When benchmarked commands use a shell, hyperfine *corrects for the shell spawning time*. It runs the shell with an
 empty command multiple times to measure its startup time, then subtracts this time from each

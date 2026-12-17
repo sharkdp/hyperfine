@@ -382,6 +382,34 @@ fn requires_explicit_shell_for_shell_syntax() {
 }
 
 #[test]
+fn benchmarks_can_use_different_shells() {
+    hyperfine()
+        .args([
+            "--style=none",
+            "--output=inherit",
+            "--runs=1",
+            "--command-shell=default",
+            "--command-shell=none",
+            "echo before && echo after",
+            "echo literal && echo marker",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("after"))
+        .stdout(predicate::str::contains("literal && echo marker"))
+        .stdout(predicate::str::contains("before && echo after").not());
+}
+
+#[test]
+fn rejects_missing_per_benchmark_shells() {
+    hyperfine()
+        .args(["--command-shell=default", "echo first", "echo second"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("once per benchmark (expected 2)"));
+}
+
+#[test]
 fn fails_for_unknown_command() {
     hyperfine()
         .arg("--shell=default")

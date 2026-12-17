@@ -282,6 +282,16 @@ fn build_command() -> Command {
                        shell when this option is omitted or set to \"none\".")
         )
         .arg(
+            Arg::new("command-shell")
+                .long("command-shell")
+                .action(ArgAction::Append)
+                .value_name("SHELL")
+                .value_hint(ValueHint::CommandString)
+                .conflicts_with_all(["shell", "default-shell", "no-shell", "debug-mode"])
+                .help("Set the shell for one benchmark. Repeat in benchmark order, once per \
+                       benchmark after parameter expansion. Accepts the same values as --shell."),
+        )
+        .arg(
             Arg::new("default-shell")
                 .short('S')
                 .action(ArgAction::SetTrue)
