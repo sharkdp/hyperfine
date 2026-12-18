@@ -278,7 +278,10 @@ impl Executor for ShellExecutor<'_> {
             let measurement = self.run_command_and_measure(
                 &Command::new(None, ""),
                 BenchmarkIteration::NonBenchmarkRun,
-                None,
+                // The calibration command is the shell itself, so its
+                // failures must never be ignored: they mean the shell
+                // cannot run at all, independent of --ignore-failure.
+                Some(CmdFailureAction::RaiseError),
                 &CommandOutputPolicy::Null,
             );
 

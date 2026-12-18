@@ -557,6 +557,39 @@ fn can_ignore_multiple_exit_codes() {
 
 #[cfg(unix)]
 #[test]
+fn calibration_fails_for_broken_shell_with_ignore_failure() {
+    // The calibration command is just the shell itself, so a broken shell
+    // must fail it no matter how failures of the benchmarked commands are
+    // handled: --ignore-failure must not mask a shell that cannot run.
+    for mode in ["--ignore-failure", "--ignore-failure=1"] {
+        hyperfine()
+            .arg("--runs=1")
+            .arg("--style=none")
+            .arg(mode)
+            .arg("--shell=false")
+            .arg("echo hi")
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains(
+                "Could not measure shell execution time",
+            ));
+    }
+
+    // Without --ignore-failure, a broken shell already fails the calibration.
+    hyperfine()
+        .arg("--runs=1")
+        .arg("--style=none")
+        .arg("--shell=false")
+        .arg("echo hi")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains(
+            "Could not measure shell execution time",
+        ));
+}
+
+#[cfg(unix)]
+#[test]
 fn ignore_failure_with_all_non_zero() {
     // Test explicit "all-non-zero" mode
     hyperfine()
