@@ -1,3 +1,9 @@
+# unreleased
+
+## Bugfixes
+
+- Preserve existing export files when another `--export-*` path cannot be created (@kiingxo)
+
 # v2.0.0
 
 See the breaking changes below when migrating from hyperfine 1.x.

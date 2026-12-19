@@ -89,6 +89,14 @@ impl ExportManager {
             add_exporter("export-markdown", ExportType::Markdown)?;
             add_exporter("export-orgmode", ExportType::Orgmode)?;
         }
+        // Only clear the export files once all of them could be opened, so that
+        // an invalid path does not erase the previous results in another file.
+        for e in &export_manager.exporters {
+            if let ExportTarget::File(ref filename) = e.target {
+                File::create(filename)
+                    .with_context(|| format!("Could not create export file '{filename}'"))?;
+            }
+        }
         Ok(export_manager)
     }
 
@@ -107,7 +115,12 @@ impl ExportManager {
             target: if filename == "-" {
                 ExportTarget::Stdout
             } else {
-                let _ = File::create(filename)
+                // Check that the file can be written to, but keep its contents for now.
+                let _ = OpenOptions::new()
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .open(filename)
                     .with_context(|| format!("Could not create export file '{filename}'"))?;
                 ExportTarget::File(filename.to_string())
             },
