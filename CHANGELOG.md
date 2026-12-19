@@ -2,7 +2,7 @@
 
 ## Bugfixes
 
-- Preserve existing export files when another `--export-*` path cannot be created (@kiingxo)
+- Preserve existing export files when another `--export-*` path cannot be created, see #1064 (@kiingxo)
 
 # v2.0.0
 
