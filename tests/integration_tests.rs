@@ -1247,6 +1247,28 @@ fn invalid_command_options_preserve_export_files() {
 }
 
 #[test]
+fn invalid_export_path_preserves_other_export_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let existing_export = directory.path().join("previous.json");
+    let invalid_export = directory.path().join("missing").join("results.md");
+    let previous_results = b"{\"results\":[{\"command\":\"previous benchmark\"}]}\n";
+    std::fs::write(&existing_export, previous_results).unwrap();
+
+    hyperfine()
+        .arg("--runs=1")
+        .arg("--export-json")
+        .arg(&existing_export)
+        .arg("--export-markdown")
+        .arg(&invalid_export)
+        .arg("echo benchmark")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Could not create export file"));
+
+    assert_eq!(std::fs::read(&existing_export).unwrap(), previous_results);
+}
+
+#[test]
 fn markdown_export_preserves_backticks_and_pipes_in_command_names() {
     let _settings = snapshot_settings().bind_to_scope();
     assert_cmd_snapshot!(hyperfine_debug()
