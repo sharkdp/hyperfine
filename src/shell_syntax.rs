@@ -33,18 +33,21 @@ pub fn starts_with_assignment(command: &str) -> bool {
 /// other shell syntax are deliberately outside the scope of this check.
 pub fn first_unquoted_operator(command: &str) -> Option<&'static str> {
     tokenize(command).find_map(|token| {
-        ["&&", "||", "|", ";", ">", ">>", "<"]
-            .iter()
-            .copied()
-            .find(|operator| {
-                // An escaped newline joins lines without quoting either side.
-                // All other quotes and escapes remain in the token, preventing
-                // it from matching an operator.
-                token
-                    .split("\\\n")
-                    .flat_map(str::bytes)
-                    .eq(operator.bytes())
-            })
+        [
+            "&&", "||", "|", "|&", ";", "&", ">", ">>", "<", "<<", "<<<", "<>", ">|", ">&", "<&",
+            "&>", "&>>",
+        ]
+        .iter()
+        .copied()
+        .find(|operator| {
+            // An escaped newline joins lines without quoting either side.
+            // All other quotes and escapes remain in the token, preventing
+            // it from matching an operator.
+            token
+                .split("\\\n")
+                .flat_map(str::bytes)
+                .eq(operator.bytes())
+        })
     })
 }
 
@@ -199,7 +202,10 @@ mod tests {
 
     #[test]
     fn finds_supported_operators_in_command_order() {
-        for operator in ["&&", "||", "|", ";", ">", ">>", "<"] {
+        for operator in [
+            "&&", "||", "|", "|&", ";", "&", ">", ">>", "<", "<<", "<<<", "<>", ">|", ">&", "<&",
+            "&>", "&>>",
+        ] {
             let command = format!("echo café\t{operator}\n日本語");
             assert_eq!(first_unquoted_operator(&command), Some(operator));
             assert_eq!(first_unquoted_operator(operator), Some(operator));
