@@ -269,6 +269,13 @@ Hyperfine can export results to CSV, JSON, Markdown, AsciiDoc, and org-mode. CSV
 selected metrics, while Markdown, AsciiDoc, and org-mode contain only the primary metric,
 which is the first metric selected by `--metrics`.
 
+Pass `-` instead of a filename to write an export to standard output. Add `--style=none`
+to hide the regular benchmark report when piping the result:
+
+```sh
+hyperfine --runs=3 --style=none --export-json=- 'sleep 0.1'
+```
+
 #### Markdown
 
 You can use the `--export-markdown <file>` option to create tables like the following:
