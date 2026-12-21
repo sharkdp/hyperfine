@@ -13,6 +13,7 @@ pub struct OutlierWarningOptions {
 pub enum Warnings {
     FastExecutionTime,
     BaselineTooSlow,
+    SmallDifference,
     NonZeroExitCode,
     InitialRunOutlier(MetricSelection, f64, OutlierWarningOptions),
 }
@@ -26,6 +27,12 @@ impl fmt::Display for Warnings {
                 inaccurate because hyperfine can not calibrate the shell startup time much \
                 more precise than this limit. You can try to use the `-N`/`--shell=none` \
                 option to disable the shell completely.",
+                MIN_EXECUTION_TIME.get::<millisecond>()
+            ),
+            Warnings::SmallDifference => write!(
+                f,
+                "The wall time difference after --subtract was less than {} ms in at least one run. \
+                 Variation in either command may be larger than the difference.",
                 MIN_EXECUTION_TIME.get::<millisecond>()
             ),
             Warnings::BaselineTooSlow => write!(

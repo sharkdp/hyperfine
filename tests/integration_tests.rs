@@ -1456,3 +1456,13 @@ fn subtract_checks_for_implicit_shell_syntax() {
         .failure()
         .stderr(predicate::str::contains("unquoted shell syntax"));
 }
+
+#[test]
+fn subtract_warns_about_small_differences_between_slow_commands() {
+    hyperfine_debug()
+        .args(["--runs=1", "--subtract=sleep 0.100", "sleep 0.101"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("wall time difference"))
+        .stderr(predicate::str::contains("shell startup").not());
+}

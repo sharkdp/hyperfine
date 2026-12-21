@@ -418,12 +418,15 @@ impl<'a> Benchmark<'a> {
             .metrics
             .iter()
             .any(|m| m.metric == crate::metric::Metric::TimeWallClock)
-            && matches!(self.options.executor_kind, ExecutorKind::Shell(_))
             && measurements
                 .wall_clock_times()
                 .any(|t| t < MIN_EXECUTION_TIME)
         {
-            warnings.push(Warnings::FastExecutionTime);
+            if baseline.is_some() {
+                warnings.push(Warnings::SmallDifference);
+            } else if matches!(self.options.executor_kind, ExecutorKind::Shell(_)) {
+                warnings.push(Warnings::FastExecutionTime);
+            }
         }
 
         // Check program exit codes
