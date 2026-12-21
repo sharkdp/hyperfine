@@ -11,7 +11,9 @@ use crate::benchmark::benchmark_result::Parameter;
 use crate::benchmark::executor::BenchmarkIteration;
 use crate::benchmark::measurement::{Measurement, Measurements};
 use crate::command::Command;
-use crate::options::{CommandOutputPolicy, ExecutorKind, Options, OutputStyleOption};
+use crate::options::{
+    CmdFailureAction, CommandOutputPolicy, ExecutorKind, Options, OutputStyleOption,
+};
 use crate::outlier_detection::OUTLIER_THRESHOLD;
 use crate::output::console_writeln;
 use crate::output::progress_bar::{
@@ -23,7 +25,7 @@ use crate::parameter::ParameterNameAndValue;
 use crate::quantity::{self, const_time_from_seconds, Time, Zero};
 use benchmark_result::BenchmarkResult;
 
-use anyhow::{anyhow, ensure, Result};
+use anyhow::{anyhow, ensure, Context, Result};
 use colored::*;
 
 use self::executor::Executor;
@@ -266,7 +268,29 @@ impl<'a> Benchmark<'a> {
             set_benchmark_header(bar, progress_header);
         }
 
+        let baseline = self
+            .options
+            .subtract_command
+            .as_deref()
+            .map(|cmd| self.command.baseline(cmd));
+        let run_baseline = |iteration| -> Result<Option<Time>> {
+            let Some(command) = &baseline else {
+                return Ok(None);
+            };
+            let measurement = self
+                .executor
+                .run_command_and_measure(
+                    command,
+                    iteration,
+                    Some(CmdFailureAction::RaiseError),
+                    output_policy,
+                )
+                .context("The --subtract command failed")?;
+            Ok(Some(measurement.time_wall_clock))
+        };
+
         let benchmark_iteration = BenchmarkIteration::Benchmark(0);
+        let baseline_time = run_baseline(benchmark_iteration)?;
         let preparation_result = run_preparation_command(benchmark_iteration)?;
         let preparation_overhead = preparation_result.map_or(Time::zero(), |res| {
             res.time_wall_clock + self.executor.time_overhead()
@@ -276,7 +300,7 @@ impl<'a> Benchmark<'a> {
         if let Some(bar) = progress_bar.as_ref() {
             start_initial_measurement(bar, Instant::now());
         }
-        let measurement = self.executor.run_command_and_measure(
+        let mut measurement = self.executor.run_command_and_measure(
             self.command,
             benchmark_iteration,
             None,
@@ -284,6 +308,12 @@ impl<'a> Benchmark<'a> {
         )?;
         self.validate_measurement(&measurement)?;
         let mut all_succeeded = measurement.exit_status.success();
+
+        // Budget both commands at their full cost, even if the difference is zero.
+        let iteration_time = measurement.time_wall_clock
+            + self.executor.time_overhead()
+            + baseline_time.map_or(Time::zero(), |time| time + self.executor.time_overhead());
+        measurement.subtract_baseline(baseline_time);
 
         if let Some(bar) = progress_bar.as_ref() {
             let primary = self.options.metrics[0];
@@ -299,10 +329,7 @@ impl<'a> Benchmark<'a> {
 
         // Determine number of benchmark runs
         let runs_in_min_time = (self.options.min_benchmarking_time
-            / (measurement.time_wall_clock
-                + self.executor.time_overhead()
-                + preparation_overhead
-                + conclusion_overhead))
+            / (iteration_time + preparation_overhead + conclusion_overhead))
             .get::<quantity::ratio>() as u64;
 
         let count = {
@@ -341,15 +368,17 @@ impl<'a> Benchmark<'a> {
                 ));
             }
 
+            let baseline_time = run_baseline(benchmark_iteration)?;
             run_preparation_command(benchmark_iteration)?;
 
-            let measurement = self.executor.run_command_and_measure(
+            let mut measurement = self.executor.run_command_and_measure(
                 self.command,
                 benchmark_iteration,
                 None,
                 output_policy,
             )?;
             self.validate_measurement(&measurement)?;
+            measurement.subtract_baseline(baseline_time);
             let success = measurement.exit_status.success();
             primary_total += primary.metric.value(&measurement).unwrap();
             measurements.push(measurement);
@@ -382,7 +411,9 @@ impl<'a> Benchmark<'a> {
         let mut warnings = vec![];
 
         // Check execution time
-        if self
+        if baseline.is_some() && measurements.wall_clock_times().any(|t| t == Time::zero()) {
+            warnings.push(Warnings::BaselineTooSlow);
+        } else if self
             .options
             .metrics
             .iter()

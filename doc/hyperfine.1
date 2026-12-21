@@ -13,6 +13,8 @@ hyperfine \- command\-line benchmarking tool
 .IR NUM ]
 .RB [ \-\-runs
 .IR NUM ]
+.RB [ \-\-subtract
+.IR CMD ]
 .RB [ \-\-setup
 .IR CMD ]
 .RB [ \-\-prepare
@@ -100,6 +102,15 @@ limit.
 .IP
 Perform exactly \fINUM\fP runs for each command. If this option is not specified,
 \fBhyperfine\fR automatically determines the number of runs.
+.HP
+\fB\-\-subtract\fR \fICMD\fP
+.IP
+Run \fICMD\fP once before each measured run, before \fB\-\-prepare\fR,
+and subtract its wall time from that run. Warmup runs skip this step.
+The baseline uses the same shell, parameters and environment as the benchmark.
+A baseline failure stops the benchmark even with \fB\-\-ignore\-failure\fR.
+Reports and exports use the differences, with negative values set to zero.
+Other metrics are unchanged. Variation in either command affects the result.
 .HP
 \fB\-s\fR, \fB\-\-setup\fR \fICMD...\fP
 .IP

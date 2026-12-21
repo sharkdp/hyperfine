@@ -105,6 +105,15 @@ pub struct Measurement {
     pub exit_status: ExitStatus,
 }
 
+impl Measurement {
+    pub fn subtract_baseline(&mut self, baseline: Option<Time>) {
+        // Both times have already been corrected for shell startup.
+        if let Some(time) = baseline {
+            self.time_wall_clock = (self.time_wall_clock - time).max(Time::default());
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Serialize, PartialEq)]
 pub struct Measurements {
     pub measurements: Vec<Measurement>,
@@ -162,6 +171,26 @@ mod tests {
     use super::*;
     use crate::outlier_detection::OUTLIER_THRESHOLD;
     use crate::quantity::{byte, second};
+
+    #[test]
+    fn subtract_only_changes_wall_time() {
+        let original = Measurement {
+            time_wall_clock: Time::new::<second>(3.0),
+            time_cpu: Time::new::<second>(2.0),
+            ..Measurement::default()
+        };
+        for (baseline, expected) in [(1.0, 2.0), (3.0, 0.0), (4.0, 0.0)] {
+            let mut sample = original.clone();
+            sample.subtract_baseline(Some(Time::new::<second>(baseline)));
+            assert_eq!(
+                sample,
+                Measurement {
+                    time_wall_clock: Time::new::<second>(expected),
+                    ..original.clone()
+                }
+            );
+        }
+    }
 
     #[test]
     fn outliers_follow_the_selected_metric() {

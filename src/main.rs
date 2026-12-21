@@ -45,8 +45,14 @@ fn run() -> Result<()> {
         && !cli_arguments.get_flag("no-shell")
         && cli_arguments.get_one::<String>("shell").is_none()
     {
-        for command in commands.iter() {
-            let command_line = command.get_command_line();
+        for command_line in commands.iter().flat_map(|command| {
+            std::iter::once(command.get_command_line()).chain(
+                options
+                    .subtract_command
+                    .as_deref()
+                    .map(|cmd| command.baseline(cmd).get_command_line()),
+            )
+        }) {
             if shell_syntax::starts_with_assignment(&command_line) {
                 bail!(
                     "Cannot run '{command_line}' directly because it starts with a variable assignment.\n\

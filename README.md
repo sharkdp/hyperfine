@@ -139,6 +139,24 @@ empty command multiple times to measure its startup time, then subtracts this ti
 time measurement.
 
 
+### Subtracting startup time
+
+To estimate how much time a Python script takes beyond starting the interpreter,
+use a command that starts Python without running the script:
+
+```sh
+hyperfine --subtract 'python -c pass' 'python script.py'
+```
+
+Hyperfine runs the baseline before each measured run, before `--prepare`, and skips
+it during warmup. Both commands use the same shell settings, parameters and environment.
+The baseline must succeed even with `--ignore-failure`.
+
+Reports and exports use the difference in wall time for each pair. Other metrics
+still describe the benchmark command alone. Variation in either command affects
+the difference. If the baseline takes as long as the benchmark or longer, hyperfine
+records zero for that pair and warns you. This can bias the mean upwards.
+
 ### Shell functions
 
 If you are using bash, you can export shell functions to directly benchmark them with hyperfine:

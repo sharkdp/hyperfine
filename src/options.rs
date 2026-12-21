@@ -191,6 +191,9 @@ pub struct Options {
     /// Number of warmup runs
     pub warmup_count: u64,
 
+    /// Baseline command for each measured run
+    pub subtract_command: Option<String>,
+
     /// Minimum benchmarking time
     pub min_benchmarking_time: Time,
 
@@ -233,6 +236,7 @@ impl Default for Options {
         Options {
             run_bounds: RunBounds::default(),
             warmup_count: 0,
+            subtract_command: None,
             min_benchmarking_time: Time::new::<second>(3.0),
             command_failure_action: CmdFailureAction::RaiseError,
             preparation_command: None,
@@ -285,6 +289,7 @@ impl Options {
             (None, None) => {}
         };
 
+        options.subtract_command = matches.get_one::<String>("subtract").cloned();
         options.setup_command = matches.get_one::<String>("setup").map(String::from);
 
         options.preparation_command = matches

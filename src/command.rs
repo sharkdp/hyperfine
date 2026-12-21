@@ -92,6 +92,11 @@ impl<'a> Command<'a> {
         format!("{}{}", self.get_name(), parameters)
     }
 
+    pub fn baseline(&self, expression: &'a str) -> Self {
+        Self::new_parametrized(None, expression, self.parameters.iter().cloned())
+            .with_environment_from(self)
+    }
+
     pub fn get_command_line(&self) -> String {
         self.replace_parameters_in(self.expression)
     }
