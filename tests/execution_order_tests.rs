@@ -538,3 +538,23 @@ fn setup_separate_prepare_reference_separate_conclude_cleanup_combined() {
         .expect_output("cleanup")
         .run();
 }
+
+#[test]
+fn subtract_runs_before_prepare_only_for_measured_runs() {
+    ExecutionOrderTest::new()
+        .arg("--runs=2")
+        .arg("--warmup=1")
+        .arg("--subtract")
+        .command("baseline")
+        .prepare("prepare")
+        .command("benchmark")
+        .expect_output("prepare")
+        .expect_output("benchmark")
+        .expect_output("baseline")
+        .expect_output("prepare")
+        .expect_output("benchmark")
+        .expect_output("baseline")
+        .expect_output("prepare")
+        .expect_output("benchmark")
+        .run();
+}

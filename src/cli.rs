@@ -133,6 +133,15 @@ fn build_command() -> Command {
                        hyperfine automatically determines the number of runs."),
         )
         .arg(
+            Arg::new("subtract")
+                .long("subtract")
+                .value_name("CMD")
+                .value_parser(clap::builder::NonEmptyStringValueParser::new())
+                .help("Run CMD before each measured run, before --prepare, and subtract its wall \
+                       time from that run. Uses the same shell and environment as the benchmark. \
+                       Negative differences are set to zero. Other metrics are unchanged."),
+        )
+        .arg(
             Arg::new("env")
                 .long("env")
                 .action(ArgAction::Append)

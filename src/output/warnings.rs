@@ -12,6 +12,8 @@ pub struct OutlierWarningOptions {
 /// A list of all possible warnings
 pub enum Warnings {
     FastExecutionTime,
+    BaselineTooSlow,
+    SmallDifference,
     NonZeroExitCode,
     InitialRunOutlier(MetricSelection, f64, OutlierWarningOptions),
 }
@@ -26,6 +28,17 @@ impl fmt::Display for Warnings {
                 more precise than this limit. You can try to use the `-N`/`--shell=none` \
                 option to disable the shell completely.",
                 MIN_EXECUTION_TIME.get::<millisecond>()
+            ),
+            Warnings::SmallDifference => write!(
+                f,
+                "The wall time difference after --subtract was less than {} ms in at least one run. \
+                 Variation in either command may be larger than the difference.",
+                MIN_EXECUTION_TIME.get::<millisecond>()
+            ),
+            Warnings::BaselineTooSlow => write!(
+                f,
+                "The --subtract command took at least as long as the benchmark in one or more runs. \
+                 Those wall times were set to zero, which can bias the results."
             ),
             Warnings::NonZeroExitCode => write!(f, "Ignoring non-zero exit code."),
             Warnings::InitialRunOutlier(selection, value, _) if selection.metric != Metric::TimeWallClock => write!(

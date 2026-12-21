@@ -1387,3 +1387,82 @@ fn json_export_parameterized_with_reference() {
         "sleep {duration}",
     ]));
 }
+
+#[test]
+fn subtract_corrects_each_wall_time_and_the_summary() {
+    for (args, expected) in [
+        (vec![], 3.0),
+        (vec!["--subtract", "sleep {delay}"], 2.0),
+        (vec!["--subtract", "sleep 4"], 0.0),
+    ] {
+        let output = hyperfine_debug()
+            .args([
+                "--style=none",
+                "--export-json=-",
+                "--runs=2",
+                "-L",
+                "delay",
+                "1",
+            ])
+            .args(args)
+            .arg("sleep 3")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output);
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let result = &json["results"][0];
+        assert_eq!(result["summary"]["time_wall_clock"]["mean"], expected);
+        let samples = result["measurements"].as_array().unwrap();
+        assert_eq!(samples.len(), 2);
+        for sample in samples {
+            assert_eq!(sample["time_wall_clock"]["value"], expected);
+        }
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).contains("set to zero"),
+            expected == 0.0
+        );
+    }
+}
+
+#[test]
+fn subtract_budgets_both_commands_and_both_shells() {
+    // Each pair costs 0.125 s, including two shell starts.
+    hyperfine_debug()
+        .args([
+            "--shell=sleep 0.015625",
+            "--subtract=sleep 0.03125",
+            "sleep 0.0625",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("24 runs"));
+}
+
+#[test]
+fn subtract_requires_a_successful_baseline() {
+    hyperfine()
+        .args(["-S", "-i", "-r", "1", "--subtract", "exit 7", "echo test"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("The --subtract command failed"))
+        .stderr(predicate::str::contains("exit code 7"));
+}
+
+#[test]
+fn subtract_checks_for_implicit_shell_syntax() {
+    hyperfine()
+        .args(["--subtract", "echo a && echo b", "echo test"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("unquoted shell syntax"));
+}
+
+#[test]
+fn subtract_warns_about_small_differences_between_slow_commands() {
+    hyperfine_debug()
+        .args(["--runs=1", "--subtract=sleep 0.100", "sleep 0.101"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("wall time difference"))
+        .stderr(predicate::str::contains("shell startup").not());
+}
