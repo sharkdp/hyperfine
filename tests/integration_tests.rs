@@ -26,12 +26,19 @@ fn snapshot_settings() -> insta::Settings {
 
 fn json_snapshot_settings() -> insta::Settings {
     let mut settings = snapshot_settings();
-    for field in ["hyperfine_version", "start_time", "os", "architecture"] {
+    for field in [
+        "hyperfine_version",
+        "start_time",
+        "os",
+        "architecture",
+        "cpu",
+    ] {
         settings.add_filter(
             &format!(r#"("{field}": ")[^"]+(")"#),
             format!(r#"${{1}}[{field}]$2"#),
         );
     }
+    settings.add_filter(r#"("cores": )\d+"#, "${1}[cores]");
     settings
 }
 
