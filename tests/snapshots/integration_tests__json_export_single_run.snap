@@ -21,7 +21,9 @@ exit_code: 0
     "start_time": "[start_time]",
     "platform": {
       "os": "[os]",
-      "architecture": "[architecture]"
+      "architecture": "[architecture]",
+      "cpu": "[cpu]",
+      "cores": [cores]
     }
   },
   "primary_metric": "time_wall_clock",
