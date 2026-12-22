@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 
@@ -20,7 +21,7 @@ use crate::benchmark::benchmark_result::BenchmarkResult;
 use crate::metric::MetricSelection;
 use crate::output::console_writeln;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::ArgMatches;
 
 /// The desired form of exporter to use for a given file.
@@ -76,18 +77,32 @@ impl ExportManager {
             exporters: vec![],
             metrics: metrics.to_vec(),
         };
-        {
-            let mut add_exporter = |flag, exporttype| -> Result<()> {
-                if let Some(filename) = matches.get_one::<String>(flag) {
-                    export_manager.add_exporter(exporttype, filename)?;
+        let exports = [
+            ("export-asciidoc", ExportType::Asciidoc),
+            ("export-json", ExportType::Json),
+            ("export-csv", ExportType::Csv),
+            ("export-markdown", ExportType::Markdown),
+            ("export-orgmode", ExportType::Orgmode),
+        ];
+
+        // Check all destinations before add_exporter creates or truncates any files.
+        let mut paths = HashMap::new();
+        for (flag, _) in &exports {
+            if let Some(filename) = matches.get_one::<String>(flag) {
+                if filename == "-" {
+                    continue;
                 }
-                Ok(())
-            };
-            add_exporter("export-asciidoc", ExportType::Asciidoc)?;
-            add_exporter("export-json", ExportType::Json)?;
-            add_exporter("export-csv", ExportType::Csv)?;
-            add_exporter("export-markdown", ExportType::Markdown)?;
-            add_exporter("export-orgmode", ExportType::Orgmode)?;
+                let path = std::path::absolute(filename)
+                    .with_context(|| format!("Could not resolve export file '{filename}'"))?;
+                if let Some(previous) = paths.insert(path, flag) {
+                    bail!("'--{previous}' and '--{flag}' write to the same file '{filename}'");
+                }
+            }
+        }
+        for (flag, export_type) in exports {
+            if let Some(filename) = matches.get_one::<String>(flag) {
+                export_manager.add_exporter(export_type, filename)?;
+            }
         }
         Ok(export_manager)
     }
