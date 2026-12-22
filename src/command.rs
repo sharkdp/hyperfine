@@ -130,6 +130,7 @@ impl<'a> Command<'a> {
     pub fn is_parameter_unused(&self, parameter: &str) -> bool {
         let placeholder = format!("{{{parameter}}}");
         !self.expression.contains(&placeholder)
+            && !self.name.is_some_and(|name| name.contains(&placeholder))
             && !self
                 .environment
                 .iter()
@@ -473,6 +474,22 @@ fn test_get_parameterized_command_name() {
         ],
     );
     assert_eq!(cmd.get_name(), "name-quux-baz");
+}
+
+#[test]
+fn test_parameters_used_in_command_name_are_not_repeated() {
+    let cmd = Command::new_parametrized(
+        Some("name-{foo}"),
+        "echo test",
+        vec![
+            ("foo", ParameterValue::Text("baz".into())),
+            ("bar", ParameterValue::Text("quux".into())),
+        ],
+    );
+    assert_eq!(
+        cmd.get_name_with_unused_parameters(),
+        "name-baz (bar = quux)"
+    );
 }
 
 impl fmt::Display for Command<'_> {
