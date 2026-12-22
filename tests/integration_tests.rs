@@ -1204,6 +1204,35 @@ fn exports_intermediate_results_to_file() {
 }
 
 #[test]
+fn conflicting_export_paths_leave_files_untouched() {
+    let directory = tempfile::tempdir().unwrap();
+    let results = directory.path().join("results");
+    std::fs::write(&results, "previous results").unwrap();
+
+    hyperfine()
+        .current_dir(directory.path())
+        .args([
+            "--runs=1",
+            "--export-json=results",
+            "--export-csv=other.csv",
+            "--export-markdown=./results",
+            "echo test",
+        ])
+        .assert()
+        .failure()
+        .stderr(
+            predicate::str::contains("--export-json")
+                .and(predicate::str::contains("--export-markdown")),
+        );
+
+    assert_eq!(
+        std::fs::read_to_string(results).unwrap(),
+        "previous results"
+    );
+    assert!(!directory.path().join("other.csv").exists());
+}
+
+#[test]
 fn invalid_command_options_preserve_export_files() {
     use tempfile::tempdir;
 
