@@ -62,6 +62,11 @@ impl<'a> Benchmark<'a> {
         iteration: executor::BenchmarkIteration,
     ) -> Result<Measurement> {
         let command = command.clone().with_environment_from(self.command);
+        // Opening the file again would truncate the output of the benchmarked command.
+        let output_policy = match output_policy {
+            CommandOutputPolicy::File(_) => &CommandOutputPolicy::Null,
+            policy => policy,
+        };
         self.executor
             .run_intermediate_command_and_measure(&command, iteration, output_policy)
             .map_err(|error| {
