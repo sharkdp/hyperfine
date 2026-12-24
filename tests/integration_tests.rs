@@ -581,6 +581,28 @@ fn shows_output_of_benchmarked_command() {
 }
 
 #[test]
+fn output_file_is_not_overwritten_by_intermediate_commands() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let output_path = tempdir.path().join("output.txt");
+
+    for shell in ["none", "default"] {
+        for option in ["--setup", "--prepare", "--conclude", "--cleanup"] {
+            hyperfine()
+                .arg("--runs=2")
+                .arg(format!("--shell={shell}"))
+                .arg(format!("--output={}", output_path.display()))
+                .arg(format!("{option}=echo intermediate"))
+                .arg("echo 4fd47015")
+                .assert()
+                .success();
+
+            let output = std::fs::read_to_string(&output_path).unwrap();
+            assert_eq!(output.trim(), "4fd47015", "{option} with --shell={shell}");
+        }
+    }
+}
+
+#[test]
 fn runs_commands_using_user_defined_shell() {
     hyperfine()
         .arg("--runs=1")
