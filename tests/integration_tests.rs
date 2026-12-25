@@ -382,6 +382,27 @@ fn requires_explicit_shell_for_shell_syntax() {
 }
 
 #[test]
+fn parameter_values_with_shell_operators_are_passed_as_literal_arguments() {
+    hyperfine()
+        .args(["--runs=1", "--show-output", "-L", "op", "&&,||"])
+        .arg("echo {op}")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("&&"))
+        .stdout(predicate::str::contains("||"));
+}
+
+#[test]
+fn parameter_values_starting_with_an_assignment_are_not_rejected() {
+    hyperfine()
+        .args(["--runs=1", "-L", "v", "A=1,B=2"])
+        .arg("{v}")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("starts with a variable assignment").not());
+}
+
+#[test]
 fn fails_for_unknown_command() {
     hyperfine()
         .arg("--shell=default")
