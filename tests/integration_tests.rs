@@ -346,6 +346,23 @@ fn fails_with_duplicate_parameter_names() {
 }
 
 #[test]
+fn rejects_incomplete_parameter_arguments() {
+    hyperfine()
+        .args(["--parameter-scan", "value", "1"])
+        .arg("echo {value}")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("panicked").not());
+
+    hyperfine()
+        .args(["--parameter-list", "value"])
+        .arg("echo {value}")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("panicked").not());
+}
+
+#[test]
 fn requires_explicit_shell_for_shell_syntax() {
     let directory = tempfile::tempdir().unwrap();
 

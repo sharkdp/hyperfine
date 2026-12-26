@@ -222,6 +222,7 @@ fn build_command() -> Command {
                 .action(ArgAction::Set)
                 .allow_hyphen_values(true)
                 .value_names(["VAR", "MIN", "MAX"])
+                .num_args(3)
                 .help(
                     "Perform benchmark runs for each value in the range MIN..MAX. Replaces the \
                      string '{VAR}' in each command by the current parameter value.\n\n  \
@@ -254,6 +255,7 @@ fn build_command() -> Command {
                 .action(ArgAction::Append)
                 .allow_hyphen_values(true)
                 .value_names(["VAR", "VALUES"])
+                .num_args(2)
                 .conflicts_with_all(["parameter-scan", "parameter-step-size"])
                 .help(
                     "Perform benchmark runs for each value in the comma-separated list VALUES. \
