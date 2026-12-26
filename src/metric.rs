@@ -271,7 +271,7 @@ impl Unit {
     }
 
     pub fn format(self, value: f64) -> String {
-        let value = self.format_value(value);
+        let value = self.format_value(value, None);
         if self.symbol == "count" {
             value
         } else {
@@ -279,8 +279,21 @@ impl Unit {
         }
     }
 
-    pub fn format_value(self, value: f64) -> String {
-        let precision = if self.symbol == "s" { 3 } else { 1 };
+    pub fn format_value(self, value: f64, stddev: Option<f64>) -> String {
+        let precision = if self.symbol == "s" {
+            // Keep two significant digits of the spread where possible. Compare at
+            // millisecond resolution so roundoff near 0.1 s does not change the display.
+            let spread_ms = (stddev.unwrap_or_default() * 1000.0).round();
+            if spread_ms >= 1000.0 && value.abs() >= 0.1 {
+                1
+            } else if spread_ms >= 100.0 && value.abs() >= 0.01 {
+                2
+            } else {
+                3
+            }
+        } else {
+            1
+        };
         format!("{:.precision$}", value / self.scale)
     }
 }
@@ -379,6 +392,27 @@ impl Stats {
 mod tests {
     use super::*;
     use crate::quantity::{Information, Time};
+
+    #[test]
+    fn seconds_precision_tracks_the_spread_of_the_measurements() {
+        let seconds = Metric::TimeWallClock.base_unit();
+        for (stddev, expected) in [
+            (None, "120.164"),
+            (Some(0.0), "120.164"),
+            (Some(0.012), "120.164"),
+            (Some(0.148), "120.16"),
+            (Some(1.488), "120.2"),
+        ] {
+            assert_eq!(seconds.format_value(120.164, stddev), expected);
+        }
+        assert_eq!(seconds.format_value(1.488, Some(1.488)), "1.5");
+        // A short minimum in a noisy run must not disappear into rounding.
+        assert_eq!(seconds.format_value(0.003, Some(1.488)), "0.003");
+        assert_eq!(
+            Unit::new("ms", 0.001).format_value(1.234, Some(1.488)),
+            "1234.0"
+        );
+    }
 
     #[test]
     fn large_changes_include_factors() {

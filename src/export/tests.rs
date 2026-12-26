@@ -225,8 +225,8 @@ fn test_markup_export_auto_s() {
     insta::assert_snapshot!(get_output::<MarkdownExporter>(&results, None), @"
     | Command | Mean Wall Time [s] | Change | Factor |
     |:---|---:|---:|:---|
-    | `sleep 2` | 2.200 ± 0.100 |  |  |
-    | `sleep 0.1` | 0.200 ± 0.100 | -90.9% | (11.0x faster) |
+    | `sleep 2` | 2.20 ± 0.10 |  |  |
+    | `sleep 0.1` | 0.20 ± 0.10 | -90.9% | (11.0x faster) |
     ");
 
     insta::assert_snapshot!(get_output::<AsciidocExporter>(&results, None), @r#"
@@ -238,12 +238,12 @@ fn test_markup_export_auto_s() {
     | Factor
 
     | `sleep 2`
-    | 2.200 ± 0.100
+    | 2.20 ± 0.10
     |
     |
 
     | `sleep 0.1`
-    | 0.200 ± 0.100
+    | 0.20 ± 0.10
     | -90.9%
     | (11.0x faster)
     |===
@@ -252,8 +252,8 @@ fn test_markup_export_auto_s() {
     insta::assert_snapshot!(get_output::<OrgmodeExporter>(&results, None), @"
     | Command  |  Mean Wall Time [s] |  Change |  Factor |
     |--+--+--+--|
-    | =sleep 2=  |  2.200 ± 0.100 |   |   |
-    | =sleep 0.1=  |  0.200 ± 0.100 |  -90.9% |  (11.0x faster) |
+    | =sleep 2=  |  2.20 ± 0.10 |   |   |
+    | =sleep 0.1=  |  0.20 ± 0.10 |  -90.9% |  (11.0x faster) |
     ");
 }
 
