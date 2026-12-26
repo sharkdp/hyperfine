@@ -1205,31 +1205,66 @@ fn exports_intermediate_results_to_file() {
 
 #[test]
 fn conflicting_export_paths_leave_files_untouched() {
-    let directory = tempfile::tempdir().unwrap();
-    let results = directory.path().join("results");
-    std::fs::write(&results, "previous results").unwrap();
+    for (json, markdown) in [
+        ("results", "./results"),
+        ("results", "sub/../results"),
+        ("new", "sub/../new"),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let results = directory.path().join("results");
+        std::fs::write(&results, "previous results").unwrap();
+        std::fs::create_dir(directory.path().join("sub")).unwrap();
 
-    hyperfine()
-        .current_dir(directory.path())
-        .args([
-            "--runs=1",
-            "--export-json=results",
-            "--export-csv=other.csv",
-            "--export-markdown=./results",
-            "echo test",
-        ])
-        .assert()
-        .failure()
-        .stderr(
-            predicate::str::contains("--export-json")
-                .and(predicate::str::contains("--export-markdown")),
+        hyperfine()
+            .current_dir(directory.path())
+            .arg("--runs=1")
+            .arg(format!("--export-json={json}"))
+            .arg("--export-csv=other.csv")
+            .arg(format!("--export-markdown={markdown}"))
+            .arg("echo test")
+            .assert()
+            .failure()
+            .stderr(
+                predicate::str::contains("--export-json")
+                    .and(predicate::str::contains("--export-markdown")),
+            );
+
+        assert_eq!(
+            std::fs::read_to_string(results).unwrap(),
+            "previous results"
         );
+        assert!(!directory.path().join("new").exists());
+        assert!(!directory.path().join("other.csv").exists());
+    }
+}
 
-    assert_eq!(
-        std::fs::read_to_string(results).unwrap(),
-        "previous results"
-    );
-    assert!(!directory.path().join("other.csv").exists());
+#[cfg(unix)]
+#[test]
+fn export_paths_conflict_only_for_the_same_file() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(directory.path().join("other/inner")).unwrap();
+    std::os::unix::fs::symlink("other/inner", directory.path().join("link")).unwrap();
+
+    let export = |json: &str, csv: &str| {
+        hyperfine()
+            .current_dir(directory.path())
+            .arg("--runs=1")
+            .arg(format!("--export-json={json}"))
+            .arg(format!("--export-csv={csv}"))
+            .arg("echo test")
+            .assert()
+    };
+    let read = |path| std::fs::read_to_string(directory.path().join(path)).unwrap();
+
+    // 'link/..' is 'other', not the current directory.
+    export("results", "link/../results").success();
+    assert!(read("results").starts_with('{'));
+    assert!(read("other/results").starts_with("command,"));
+
+    export("other/results", "link/../results").failure();
+    std::os::unix::fs::symlink("results", directory.path().join("latest")).unwrap();
+    export("results", "latest").failure();
+    export("/dev/null", "/dev/null").success();
 }
 
 #[test]

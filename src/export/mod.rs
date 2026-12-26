@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 mod asciidoc;
 mod csv;
@@ -89,11 +90,15 @@ impl ExportManager {
         let mut paths = HashMap::new();
         for (flag, _) in &exports {
             if let Some(filename) = matches.get_one::<String>(flag) {
-                if filename == "-" {
+                let path = Path::new(filename);
+                // Several exporters can write to stdout or to a device like /dev/null.
+                if filename == "-" || (path.exists() && !path.is_file()) {
                     continue;
                 }
-                let path = std::path::absolute(filename)
-                    .with_context(|| format!("Could not resolve export file '{filename}'"))?;
+                let Some(path) = resolve_path(path) else {
+                    // add_exporter reports paths that cannot be resolved.
+                    continue;
+                };
                 if let Some(previous) = paths.insert(path, flag) {
                     bail!("'--{previous}' and '--{flag}' write to the same file '{filename}'");
                 }
@@ -158,6 +163,15 @@ impl ExportManager {
         }
         Ok(())
     }
+}
+
+/// Resolve symlinks and ".." in the part of the path that exists, so that different
+/// spellings of the same file compare equal.
+fn resolve_path(path: &Path) -> Option<PathBuf> {
+    let path = std::path::absolute(path).ok()?;
+    let existing = path.ancestors().find(|ancestor| ancestor.exists())?;
+    let rest = path.strip_prefix(existing).ok()?;
+    Some(existing.canonicalize().ok()?.join(rest))
 }
 
 /// Write the given content to a file with the specified name
