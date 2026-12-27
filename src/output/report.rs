@@ -68,11 +68,12 @@ pub fn print(
         } else {
             selection.metric.label().to_owned()
         };
-        let mut row = vec![label, unit.format_value(summary.mean)];
+        let format = |value| unit.format_value(value, summary.stddev);
+        let mut row = vec![label, format(summary.mean)];
         if let Some(stddev) = summary.stddev {
-            row.push(unit.format_value(stddev));
-            row.push(unit.format_value(summary.min));
-            row.push(unit.format_value(summary.max));
+            row.push(format(stddev));
+            row.push(format(summary.min));
+            row.push(format(summary.max));
         }
         if comparison {
             row.push(baseline.as_ref().map_or_else(

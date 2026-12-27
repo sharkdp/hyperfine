@@ -35,10 +35,10 @@ pub trait MarkupExporter {
 
         for (index, (result, stats)) in results.iter().zip(summaries).enumerate() {
             let command = result.display_name.replace('|', "\\|");
-            let mean = unit.format_value(stats.mean);
+            let mean = unit.format_value(stats.mean, stats.stddev);
             let stddev = stats
                 .stddev
-                .map(|value| format!(" ± {}", unit.format_value(value)))
+                .map(|value| format!(" ± {}", unit.format_value(value, stats.stddev)))
                 .unwrap_or_default();
             let change = if index == 0 {
                 String::new()
