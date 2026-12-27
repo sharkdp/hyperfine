@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 mod asciidoc;
 mod csv;
@@ -20,7 +22,7 @@ use crate::benchmark::benchmark_result::BenchmarkResult;
 use crate::metric::MetricSelection;
 use crate::output::console_writeln;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::ArgMatches;
 
 /// The desired form of exporter to use for a given file.
@@ -76,18 +78,36 @@ impl ExportManager {
             exporters: vec![],
             metrics: metrics.to_vec(),
         };
-        {
-            let mut add_exporter = |flag, exporttype| -> Result<()> {
-                if let Some(filename) = matches.get_one::<String>(flag) {
-                    export_manager.add_exporter(exporttype, filename)?;
+        let exports = [
+            ("export-asciidoc", ExportType::Asciidoc),
+            ("export-json", ExportType::Json),
+            ("export-csv", ExportType::Csv),
+            ("export-markdown", ExportType::Markdown),
+            ("export-orgmode", ExportType::Orgmode),
+        ];
+
+        // Check all destinations before add_exporter creates or truncates any files.
+        let mut paths = HashMap::new();
+        for (flag, _) in &exports {
+            if let Some(filename) = matches.get_one::<String>(flag) {
+                let path = Path::new(filename);
+                // Several exporters can write to stdout or to a device like /dev/null.
+                if filename == "-" || (path.exists() && !path.is_file()) {
+                    continue;
                 }
-                Ok(())
-            };
-            add_exporter("export-asciidoc", ExportType::Asciidoc)?;
-            add_exporter("export-json", ExportType::Json)?;
-            add_exporter("export-csv", ExportType::Csv)?;
-            add_exporter("export-markdown", ExportType::Markdown)?;
-            add_exporter("export-orgmode", ExportType::Orgmode)?;
+                let Some(path) = resolve_path(path) else {
+                    // add_exporter reports paths that cannot be resolved.
+                    continue;
+                };
+                if let Some(previous) = paths.insert(path, flag) {
+                    bail!("'--{previous}' and '--{flag}' write to the same file '{filename}'");
+                }
+            }
+        }
+        for (flag, export_type) in exports {
+            if let Some(filename) = matches.get_one::<String>(flag) {
+                export_manager.add_exporter(export_type, filename)?;
+            }
         }
         Ok(export_manager)
     }
@@ -143,6 +163,15 @@ impl ExportManager {
         }
         Ok(())
     }
+}
+
+/// Resolve symlinks and ".." in the part of the path that exists, so that different
+/// spellings of the same file compare equal.
+fn resolve_path(path: &Path) -> Option<PathBuf> {
+    let path = std::path::absolute(path).ok()?;
+    let existing = path.ancestors().find(|ancestor| ancestor.exists())?;
+    let rest = path.strip_prefix(existing).ok()?;
+    Some(existing.canonicalize().ok()?.join(rest))
 }
 
 /// Write the given content to a file with the specified name
