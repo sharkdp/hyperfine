@@ -226,6 +226,9 @@ pub struct Options {
 
     /// The `all` preset displays only metrics with complete measurements.
     pub skip_unavailable_metrics: bool,
+
+    /// The JSON export includes all collected metrics, not just the displayed ones.
+    pub export_json: bool,
 }
 
 impl Default for Options {
@@ -245,6 +248,7 @@ impl Default for Options {
             metrics: MetricSelection::parse_list(crate::cli::DEFAULT_METRICS)
                 .expect("valid default metrics"),
             skip_unavailable_metrics: false,
+            export_json: false,
             command_input_policy: CommandInputPolicy::Null,
         }
     }
@@ -426,6 +430,8 @@ impl Options {
             }
         }
 
+        options.export_json = matches.contains_id("export-json");
+
         if let Some(time) = matches.get_one::<String>("min-benchmarking-time") {
             options.min_benchmarking_time = Time::new::<second>(
                 time.parse::<f64>()
@@ -491,6 +497,31 @@ impl Options {
 
         Ok(())
     }
+
+    /// Whether the peak RSS is displayed or exported.
+    pub fn reports_peak_memory(&self) -> bool {
+        self.export_json
+            || self
+                .metrics
+                .iter()
+                .any(|selection| selection.metric == Metric::MemoryPeakResident)
+    }
+}
+
+#[test]
+fn test_reports_peak_memory() {
+    let reports_peak_memory = |args: &[&str]| {
+        let args = ["hyperfine", "true"].iter().chain(args);
+        let matches = crate::cli::get_cli_arguments(args);
+        Options::from_cli_arguments(&matches)
+            .unwrap()
+            .reports_peak_memory()
+    };
+
+    assert!(reports_peak_memory(&["--metrics=memory_peak_resident"]));
+    assert!(!reports_peak_memory(&["--metrics=time"]));
+    assert!(!reports_peak_memory(&["--metrics=time", "--export-csv=-"]));
+    assert!(reports_peak_memory(&["--metrics=time", "--export-json=-"]));
 }
 
 #[test]
