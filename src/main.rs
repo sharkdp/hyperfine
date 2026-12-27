@@ -47,7 +47,7 @@ fn run() -> Result<()> {
     {
         for command in commands.iter() {
             let command_line = command.get_command_line();
-            if shell_syntax::starts_with_assignment(&command_line) {
+            if shell_syntax::starts_with_assignment(command.get_expression()) {
                 bail!(
                     "Cannot run '{command_line}' directly because it starts with a variable assignment.\n\
                      Use the --env option to set environment variables, for example:\n\n  \
@@ -55,7 +55,8 @@ fn run() -> Result<()> {
                      Alternatively, use -S / --shell=default to run the command in a shell."
                 );
             }
-            if let Some(operator) = shell_syntax::first_unquoted_operator(&command_line) {
+            if let Some(operator) = shell_syntax::first_unquoted_operator(command.get_expression())
+            {
                 bail!(
                     concat!(
                         "Command '{command_line}' contains unquoted shell syntax ('{operator}').\n",

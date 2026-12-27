@@ -96,6 +96,10 @@ impl<'a> Command<'a> {
         self.replace_parameters_in(self.expression)
     }
 
+    pub fn get_expression(&self) -> &'a str {
+        self.expression
+    }
+
     pub fn get_command(&self) -> Result<std::process::Command> {
         let command_line = self.get_command_line();
         let mut tokens = shell_words::split(&command_line)
