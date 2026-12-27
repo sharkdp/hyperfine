@@ -86,7 +86,7 @@ pub fn execute_and_measure(
         // A child started with posix_spawn starts out with hyperfine's own peak RSS as
         // its peak RSS. A forked child only starts out with hyperfine's current anonymous
         // memory. Any pre_exec hook makes the standard library fork instead, which costs
-        // more to spawn, so this is only done when peak RSS is actually measured.
+        // more to spawn, so this is only done when peak RSS is displayed or exported.
         // SAFETY: the hook does nothing, so it cannot violate async-signal-safety.
         unsafe {
             command.pre_exec(|| Ok(()));
