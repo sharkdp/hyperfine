@@ -71,6 +71,22 @@ and then call:
 hyperfine -S --prepare 'sync; echo 3 | sudo tee /proc/sys/vm/drop_caches' 'grep -R TODO *'
 ```
 
+### CPU affinity on Linux
+
+For a single-threaded, CPU-bound command, you can check whether running on the same
+logical CPU reduces the variation between runs. Use `taskset -pc $$` to see which CPUs
+your shell can use. Replace `2` below with a CPU from that list.
+
+```sh
+hyperfine --warmup 3 --runs 30 'python3 -c "sum(range(5000000))"'
+taskset -c 2 hyperfine --warmup 3 --runs 30 'python3 -c "sum(range(5000000))"'
+```
+
+Running `taskset` outside the benchmark keeps its startup time out of the measurement.
+The command inherits hyperfine's CPU affinity. Other processes can still use that CPU,
+and pinning a multithreaded program to one CPU can limit its parallelism. Compare the
+standard deviations across several runs in both orders before deciding whether to pin.
+
 ### Parameterized benchmarks
 
 If you want to run a series of benchmarks where a single parameter is varied (say, the number of
