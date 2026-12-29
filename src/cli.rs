@@ -429,6 +429,7 @@ fn build_command() -> Command {
                 .short('n')
                 .action(ArgAction::Append)
                 .num_args(1)
+                .allow_hyphen_values(true)
                 .value_name("NAME")
                 .help("Give a meaningful name to a command. This can be specified multiple times \
                        if several commands are benchmarked."),
@@ -456,4 +457,25 @@ fn build_command() -> Command {
 #[test]
 fn verify_app() {
     build_command().debug_assert();
+}
+
+#[test]
+fn command_name_allows_hyphen_values() {
+    let matches = build_command()
+        .try_get_matches_from([
+            "hyperfine",
+            "-n",
+            "--shared-blocks",
+            "--command-name",
+            "-v",
+            "ls",
+            "pwd",
+        ])
+        .expect("command-name should accept values starting with '-'");
+
+    let names: Vec<&String> = matches
+        .get_many::<String>("command-name")
+        .expect("command-name values")
+        .collect();
+    assert_eq!(names, vec!["--shared-blocks", "-v"]);
 }
