@@ -17,7 +17,7 @@ rust-version = "1.97.0"
 windows_process_extensions_main_thread_handle = []
 
 [dependencies]
-colored = "3.1"
+colored = { package = "tinto", version = "0.1" }
 # Newer versions regress ETA estimates: https://github.com/console-rs/indicatif/issues/580
 indicatif = "=0.17.4"
 csv = "1.4"
