@@ -235,6 +235,7 @@ impl<'a> Benchmark<'a> {
                     self.command,
                     warmup_iteration,
                     None,
+                    &self.options.command_input_policy,
                     output_policy,
                 )?;
                 let _ = run_conclusion_command(warmup_iteration)?;
@@ -280,6 +281,7 @@ impl<'a> Benchmark<'a> {
             self.command,
             benchmark_iteration,
             None,
+            &self.options.command_input_policy,
             output_policy,
         )?;
         self.validate_measurement(&measurement)?;
@@ -347,6 +349,7 @@ impl<'a> Benchmark<'a> {
                 self.command,
                 benchmark_iteration,
                 None,
+                &self.options.command_input_policy,
                 output_policy,
             )?;
             self.validate_measurement(&measurement)?;

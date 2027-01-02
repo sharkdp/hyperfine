@@ -615,6 +615,32 @@ fn can_pass_input_to_command_from_a_file() {
 }
 
 #[test]
+fn input_file_is_not_passed_to_lifecycle_commands() {
+    let lifecycle_stdin_cmd = if cfg!(windows) {
+        "findstr x* || exit /b 0"
+    } else {
+        "cat"
+    };
+
+    for shell in ["--shell=default", "--shell=none"] {
+        hyperfine()
+            .arg(shell)
+            .arg("--warmup=1")
+            .arg("--runs=1")
+            .arg("--input=example_input_file.txt")
+            .arg("--show-output")
+            .arg(format!("--setup={lifecycle_stdin_cmd}"))
+            .arg(format!("--prepare={lifecycle_stdin_cmd}"))
+            .arg(format!("--conclude={lifecycle_stdin_cmd}"))
+            .arg(format!("--cleanup={lifecycle_stdin_cmd}"))
+            .arg(STDIN_READ_COMMAND)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("This text is part of a file").count(2));
+    }
+}
+
+#[test]
 fn fails_if_invalid_stdin_data_file_provided() {
     hyperfine()
         .arg("--runs=1")

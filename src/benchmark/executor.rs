@@ -5,7 +5,9 @@ use std::process::ExitStatus;
 use crate::benchmark::measurement::Measurement;
 use crate::benchmark::measurement::Measurements;
 use crate::command::Command;
-use crate::options::{CmdFailureAction, CommandOutputPolicy, Options, OutputStyleOption, Shell};
+use crate::options::{
+    CmdFailureAction, CommandInputPolicy, CommandOutputPolicy, Options, OutputStyleOption, Shell,
+};
 use crate::output::progress_bar::get_progress_bar;
 use crate::quantity::{second, Information, Time, Zero};
 use crate::timer::execute_and_measure;
@@ -37,6 +39,7 @@ pub trait Executor {
         command: &Command<'_>,
         iteration: BenchmarkIteration,
         command_failure_action: Option<CmdFailureAction>,
+        input_policy: &CommandInputPolicy,
         output_policy: &CommandOutputPolicy,
     ) -> Result<Measurement>;
 
@@ -51,6 +54,7 @@ pub trait Executor {
             command,
             iteration,
             Some(CmdFailureAction::RaiseError),
+            &CommandInputPolicy::Null,
             output_policy,
         )
     }
@@ -68,16 +72,18 @@ pub trait Executor {
     fn time_overhead(&self) -> Time;
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_command_and_measure_common(
     mut command: std::process::Command,
     iteration: BenchmarkIteration,
     command_failure_action: Option<CmdFailureAction>,
     options: &Options,
+    command_input_policy: &CommandInputPolicy,
     command_output_policy: &CommandOutputPolicy,
     command_name: &str,
     collect_hardware_counters: bool,
 ) -> Result<Measurement> {
-    let stdin = options.command_input_policy.get_stdin()?;
+    let stdin = command_input_policy.get_stdin()?;
     let (stdout, stderr) = command_output_policy.get_stdout_stderr()?;
     command.stdin(stdin).stdout(stdout).stderr(stderr);
 
@@ -155,6 +161,7 @@ impl Executor for RawExecutor<'_> {
         command: &Command<'_>,
         iteration: BenchmarkIteration,
         command_failure_action: Option<CmdFailureAction>,
+        input_policy: &CommandInputPolicy,
         output_policy: &CommandOutputPolicy,
     ) -> Result<Measurement> {
         run_command_and_measure_common(
@@ -162,6 +169,7 @@ impl Executor for RawExecutor<'_> {
             iteration,
             command_failure_action,
             self.options,
+            input_policy,
             output_policy,
             &command.get_command_line(),
             matches!(iteration, BenchmarkIteration::Benchmark(_)),
@@ -211,6 +219,7 @@ impl Executor for ShellExecutor<'_> {
         command: &Command<'_>,
         iteration: BenchmarkIteration,
         command_failure_action: Option<CmdFailureAction>,
+        input_policy: &CommandInputPolicy,
         output_policy: &CommandOutputPolicy,
     ) -> Result<Measurement> {
         let on_windows_cmd = cfg!(windows) && *self.shell == Shell::Default("cmd.exe");
@@ -231,6 +240,7 @@ impl Executor for ShellExecutor<'_> {
             iteration,
             command_failure_action,
             self.options,
+            input_policy,
             output_policy,
             &command.get_command_line(),
             false,
@@ -279,6 +289,7 @@ impl Executor for ShellExecutor<'_> {
                 &Command::new(None, ""),
                 BenchmarkIteration::NonBenchmarkRun,
                 None,
+                &CommandInputPolicy::Null,
                 &CommandOutputPolicy::Null,
             );
 
@@ -355,6 +366,7 @@ impl Executor for MockExecutor {
         command: &Command<'_>,
         _iteration: BenchmarkIteration,
         _command_failure_action: Option<CmdFailureAction>,
+        _input_policy: &CommandInputPolicy,
         _output_policy: &CommandOutputPolicy,
     ) -> Result<Measurement> {
         #[cfg(unix)]
@@ -398,4 +410,22 @@ fn test_mock_executor_extract_time() {
         MockExecutor::extract_time("sleep 0.1"),
         Time::new::<second>(0.1)
     );
+}
+
+#[test]
+fn test_shell_executor_calibrate_ignores_input_policy() {
+    use std::path::PathBuf;
+
+    let options = Options {
+        command_input_policy: CommandInputPolicy::File(PathBuf::from(
+            "nonexistent-input-file-for-calibrate-test",
+        )),
+        output_style: OutputStyleOption::Disabled,
+        ..Options::default()
+    };
+    let shell = Shell::platform_default();
+    let mut executor = ShellExecutor::new(&shell, &options);
+    executor
+        .calibrate()
+        .expect("shell calibration should not open --input file");
 }
